@@ -1,67 +1,67 @@
-# 협업 문서 문단 복구 안내 에이전트
+# 협업 문서의 문단 복구를 위한 인지감성 멀티 에이전트
 
-팀 보고서에서 문단을 잘못 덮어썼을 때 잠정 복구 범위와 보존할 팀원 편집을 안내한다. 문서 워커는 복구 지침 TXT에서 관련 조항을 검색한다. 시스템 워커는 로컬 MCP 서버를 통해 가상 협업 문서의 사고 전, 사고 직후, 최신 버전을 조회한다.
+팀원이 보고서 문단을 잘못 덮어썼을 때 사고로 바뀐 범위와 남겨야 할 후속 편집을 안내한다. 사고 직전·직후·최신 저장본을 비교해 겹침이 없으면 부분 복구 미리보기를 만들고, 겹치면 팀원 확인을 안내한다.
 
-LangGraph 흐름에서 문단 ID를 기준으로 사고 변경과 후속 편집을 비교한다. 복구가 필요한 문단에 후속 편집이 겹치면 팀원 확인으로 안내한다. 겹침이 없으면 최신본을 바탕으로 영향을 받은 문단만 복구한 미리보기를 제시한다. 사용자의 당황·불안 표현에 따라 안내 순서와 분량을 조정하며, 복구 판단과 근거는 동일하게 유지한다.
+Google Cloud Vertex AI의 Gemini가 질문의 의도와 감정 표현을 분석한다. 조사 감독은 문서 워커와 시스템 워커에 필요한 조사를 맡긴다. 문서 워커는 복구 지침 TXT의 조항을 Gemini 임베딩으로 검색하고, 시스템 워커는 로컬 MCP 서버로 가상 문서 이력을 읽는다. 문단 비교와 승인 상태 전이는 LangGraph에서 실행하며, Gemini가 조회 사실과 응대 지침으로 답변을 작성한다. [구조도](구조도.md)에 노드와 파일의 대응을 정리했다.
 
-MCP 조회와 지침 검색, 그래프 중단 및 재개는 실제로 실행된다. 문서와 편집 이력은 가상 JSON 데이터이며, 승인·거절은 안내 초안의 검토 여부를 기록한다. 실행 중 원본 데이터는 읽기 전용이다.
+문서와 편집 이력은 과제용 가상 데이터다. 승인은 **읽기 전용 미리보기의 승인·거절을 기록하는 모사**이며, 원본 반영과 외부 전달은 하지 않는다.
 
-## 설치
+## 실행
 
-Python 3.12 환경에서 프로젝트 폴더를 열고 다음 명령을 실행한다. `requirements.txt`에는 LangGraph 1.2.25와 MCP Python SDK 1.30.0이 지정되어 있다. 외부 API 키가 필요하지 않다.
+Python 3.12에서 이 폴더를 열고 프로젝트 가상환경에 의존성을 설치한다.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+if (-not (Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
 ```
 
-## 대화로 질문하기
+`.env`의 `GEMINI_API_KEY`에 수업용 **Vertex AI 익스프레스 모드 키**를 설정한다. 기본 생성 모델은 `gemini-3.8-flash`, 임베딩 모델은 `gemini-embedding-001`이다. 계정에서 다른 모델을 사용해야 하면 `.env`의 `GEMINI_MODEL` 또는 `GEMINI_EMBED_MODEL`을 지정한다. `.env`는 Git과 배포 ZIP에서 제외한다. [Google Cloud의 익스프레스 모드 API 안내](https://docs.cloud.google.com/gemini/platform/models/start/express-mode/express-mode-api-quickstart?hl=en)를 참조한다.
 
 ```powershell
-.\.venv\Scripts\python.exe project.py
+.\.venv\Scripts\python.exe -X utf8 project.py
 ```
 
-`질문> `이 표시되면 질문을 입력한다. 문단 복구나 변경 비교에 필요한 ID가 빠졌으면 안내에 따라 보충한다. 예를 들어 `문단을 잘못 덮어썼어. 되살리고 싶어.`라고 입력하고 `D2`, `V11`을 차례로 입력하면 `D002` 문서의 `V011`을 기준으로 복구 미리보기를 만든다. 두 ID를 `D2 V11`처럼 한 줄에 입력해도 된다. 초안을 검토한 뒤 `y`로 승인하거나 `n`으로 거절한다.
+대화 모드에서 질문을 입력한다. 문서·버전 ID가 없으면 확인 질문에 이어 답할 수 있다. `D2`와 `V11`은 각각 `D002`와 `V011`로 인식한다. 미리보기 뒤 `y` 또는 `n`을 입력하면 그래프가 재개된다. `종료`로 대화를 마친다.
 
-| 질문 예시 | 응답 |
+| 질문 예시 | 동작 |
 | --- | --- |
-| `D001 문서 V002에서 뭐가 바뀌었어?` | 사고 전·직후·최신본에서 변경 문단과 후속 편집을 조회한다. |
-| `D001 V001의 P02에 뭐라고 써 있어?` | MCP에서 V001 저장본을 읽어 P02 본문을 표시한다. |
-| `복구 지침 1.2 내용을 보여줘.` | 지침 파일에서 1.2 조항을 찾아 전문을 표시한다. |
-| `승인하면 원본도 바뀌어?` | 복구 지침 2.1을 근거로 승인 범위를 설명한다. |
-| `D001 최신 버전 뭐야?` | 문서 이력을 조회하여 최신 버전 ID와 저장 정보를 안내한다. |
-| `조회 가능한 문서 목록 보여줘.` | MCP 서버가 현재 데이터에서 제공하는 문서 ID와 제목을 안내한다. |
+| D001의 사고 직후 저장본은 V002예요. 덮어쓴 문단을 복구할 미리보기를 보여 주세요. | 버전 비교와 지침에 근거해 미리보기 또는 팀원 확인을 제시한다. |
+| D001 V002부터 바뀐 문단만 확인하고 싶어요. | 차이를 계산해 보여 주고 승인 단계 없이 종료한다. |
+| D002 최신본의 P13에는 뭐라고 적혀 있나요? | MCP에서 해당 문단의 본문을 읽는다. |
+| 미리보기를 승인하면 원본에 적용되나요? | 복구 지침의 승인 범위를 설명한다. |
+| 조회 가능한 문서가 있나요? | 가상 문서 목록을 조회한다. |
 
-버전과 문서 ID는 `D1`, `d-001`, `v 002`처럼 입력해도 된다. 같은 종류의 ID가 여러 개면 사용할 ID를 확인한다. `종료` 또는 EOF(Ctrl+Z 후 Enter)로 대화를 마친다. `--interactive`로도 대화 모드를 열 수 있으며, 단건 모드의 `--case`나 `--message`는 별도로 실행한다.
-
-“되돌리지 말고 차이만 보여줘”처럼 조회를 요청하면 변경 내역을 표시하고 종료한다. 복구 요청에서 특정 문단을 제외하면 해당 문단을 후보에서 뺀다. 지정한 문단을 찾지 못하거나 포함·제외 범위가 모호하면 ID를 확인하도록 안내한다.
-
-## 질문 한 건 실행하기
+## 같은 조건에서 비교하기
 
 ```powershell
-.\.venv\Scripts\python.exe project.py --case neutral
-.\.venv\Scripts\python.exe project.py --message "D001 문서 V002에서 뭐가 바뀌었어?"
+.\.venv\Scripts\python.exe -X utf8 project.py --case neutral
+.\.venv\Scripts\python.exe -X utf8 project.py --case anxious
+.\.venv\Scripts\python.exe -X utf8 project.py --case neutral --data data/versions_overlap.json
 ```
 
-자동 실행에서는 `--decision approve` 또는 `--decision reject`로 초안의 검토 결과를 지정한다.
+첫 실행은 V001·V002·V003을 비교한다. 두 번째는 질문에 불안 표현만 추가한다. 세 번째는 동일한 질문과 사고 전후본을 유지하고 최신본을 V004로 바꾼다. 정상 미리보기에서 P02는 사고 전 본문을 사용하고 P03은 최신 본문을 유지한다. V004의 P02에는 후속 편집이 있어 미리보기가 보류된다. 촬영과 같은 검토 결과를 재현하려면 첫 실행에서 `y`, 두 번째에서 `n`을 입력한다. 세 번째는 승인 입력 없이 종료한다. 자동 실험에서는 `--decision approve` 또는 `--decision reject`를 사용할 수 있다.
 
-| 확인 항목 | 인자 | 확인 내용 |
+`--case missing`은 없는 문서, `--case unknown`은 범위 밖 질문, `--case restored`는 최신본에 이미 복구된 문단을 확인한다. `--message "질문"`으로 임의 질문 한 건을 실행할 수 있다.
+
+## 확인 및 기록
+
+`results/`의 실행별 JSONL에서 `analysis`, `agent_start` / `agent_finish`, `rag_result`, `mcp_call` / `mcp_result`, `comparison`, `write`, `paused`, `approval`, `finish`를 확인한다. `rag_result`에 조항과 검색 방식이, `comparison`에 프로그램이 계산한 문단 비교 결과가 남는다. `approved_mock`과 `rejected_mock`은 미리보기 검토 상태다. 외부 모델에는 가상 문서와 질문이 전달되므로 실습에서는 합성 데이터를 사용한다.
+
+`evidence/`의 이름이 붙은 실험 파일 12개는 논문 실험 기록이다. `neutral.jsonl`, `anxious.jsonl`, `overlap.jsonl`은 각각 기본·불안·최신본 변경 조건이다. `partial_policy.jsonl`은 지침 2.1과 9.9를 함께 요청해 확인된 조항과 없는 조항을 구분한 사례다. 나머지 사례는 대화 중 ID 보충, 비교 전용 요청, 없는 문서, 이미 복구된 문단, 문단 열람, 지침 질의, 범위 밖 요청, 새로운 표현의 복구 요청을 다룬다.
+
+촬영 당시의 원본 이벤트는 `evidence/video/`에 별도로 보관한다. 파일명은 영상 속 실행 ID와 일치한다.
+
+| 영상에서 확인할 장면 | 실행 ID | 확인할 결과 |
 | --- | --- | --- |
-| 부분 복구 | `--case neutral --decision approve` | 조사 결과 문단이 사고 전 내용으로 제시되고 참고문헌의 최신 편집이 미리보기에 남는다. |
-| 최신본 변경 | `--case neutral --data data/versions_overlap.json` | 동일한 질문에서 최신본만 달라지면 편집 겹침을 발견하고 팀원 확인을 안내한다. |
-| 당황 응대 | `--case flustered --decision approve` | 중립 질문에 감정 표현만 더해 영향 문단과 다음 조치를 앞에 제시한다. |
-| 불안 응대 | `--case anxious --decision approve` | 중립 질문에 감정 표현만 더해 보존할 편집과 확인할 사항을 앞에 제시한다. |
-| 초안 거절 | `--case neutral --decision reject` | 초안의 검토 결과가 `rejected`로 기록된다. |
-| 조회 실패 | `--case missing` | 존재하지 않는 문서 ID에 대해 조회 오류를 안내한다. |
-| 적용 지침 없음 | `--case unknown` | 복구 지침으로 답할 수 없는 질문에 대해 판단을 보류한다. |
-| 이미 복구된 문단 | `--case restored` | 조사 결과가 이미 사고 전 내용으로 돌아온 최신본에서 남은 복구 대상이 없다고 안내한다. |
+| 기본 질문 · 0:58 승인 | `20261211T190049_420adb0a` | 지침 검색과 저장본 조회 후 P02 미리보기, P03 보존, 승인 기록 |
+| 불안 표현 추가 · 3:07 답변 비교 | `20261211T190414_66ca6f8a` | 같은 미리보기에서 P03 보존부터 안내 |
+| 최신본만 교체 · 3:21 답변 비교 | `20261211T190615_83ca5d60` | V004의 P02와 후속 편집이 겹쳐 미리보기 보류 |
 
-## 실행 기록 및 테스트
-
-각 질문의 실행은 `results/`에 JSONL 기록을 남긴다. 기록에서 `analysis`의 감정 분류, `rag_result`의 검색 조항, `mcp_result`의 조회 결과, `comparison`의 문단 비교, `draft`의 안내 문구를 확인할 수 있다. 복구 안내 초안 검토 시 `paused` 이후 `approval`에 입력이 기록되며, `finish`에서 최종 상태를 확인할 수 있다.
-
-`evidence/`에는 보고서와 데모의 기본·불안·최신본 변경·직접 입력·읽기 전용 실행을 담았다. 파일명 끝의 `186fe4a3`, `1e968cc9`, `6e582cf4`, `221276e0`, `3937515e`로 각 실행을 확인할 수 있다. `paraphrase_checks.json`에는 표현을 바꾼 질문의 입력, 기대 상태, 실제 응답을 담았다.
+촬영 기록의 `start.message`, `mcp_result`, `comparison`, `write.reply`를 차례로 비교한다. 기본·불안 조건에서 버전과 문단 비교 결과는 같지만 검색된 조항의 순위와 구성은 달라질 수 있다. 승인·거절 입력은 답변을 생성한 뒤에 받는다.
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest -v test_project
+.\.venv\Scripts\python.exe -X utf8 -m unittest -v test_project
 ```
+
+이 테스트는 실제 로컬 MCP와 지침 파일, 문단 비교를 점검한다. 검색의 시험 벡터는 키 없이 테스트하기 위한 것이며, 실제 생성·임베딩 응답은 위 CLI 명령의 실행 로그에서 확인한다.

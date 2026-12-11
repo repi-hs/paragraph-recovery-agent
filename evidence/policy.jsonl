@@ -1,0 +1,10 @@
+{"event": "start", "mode": "vertex_ai", "model": "gemini-3.8-flash", "embedding": "gemini-embedding-001", "run_id": "20261211T192500_1867aae1", "case": null, "data": "versions_base.json", "message": "복구 지침에서 미리보기를 승인하면 원본에 적용되나요?"}
+{"event": "analysis", "intent": "policy", "emotion": "중립", "uncertain": false, "evidence": "", "document_id": "", "version_id": "", "use_latest": false, "expected_before": "", "expected_latest": "", "include": [], "exclude": [], "unclear_scope": false, "style": "복구할 문단 또는 조회·보류 결과부터 간결하게 설명한다. 후속 편집은 다음에 설명한다.", "pending": ""}
+{"event": "agent_start", "role": "supervisor"}
+{"event": "agent_start", "role": "document_worker"}
+{"event": "rag_result", "query": "미리보기 승인 원본 적용", "articles": [{"source": "recovery_policy.txt", "article": "2.1", "text": "2.1 미리보기 검토\n복구안이 만들어졌을 때만 검토자에게 승인 또는 거절을 요청한다. 승인과 거절은 미리보기의 검토 결과를 남기는 절차다. 원본 문서와 편집 이력은 읽기 전용이다.", "method": "벡터 검색", "score": 0.7681}, {"source": "recovery_policy.txt", "article": "1.3", "text": "1.3 구조 변경과 조회 실패\n사고 전후의 문단 ID 배열이 달라지고 최신본에서 원래 배열을 확인할 수 없으면 자동 미리보기를 보류한다. 본문이나 버전 ID가 없거나 지정한 버전이 조회 결과와 다르면 필요한 정보를 확인한다. 지침이나 저장본이 조회되지 않으면 근거를 추정해 채우지 않는다.", "method": "벡터 검색", "score": 0.7171}, {"source": "recovery_policy.txt", "article": "1.2", "text": "1.2 후속 편집과 충돌 확인\n사고 직후 저장본과 최신본을 같은 문단 ID로 비교해 팀원이 나중에 편집한 문단을 찾는다. 복구할 문단과 후속 편집 문단이 겹치면 미리보기를 보류한다. 겹친 문단의 사고 전 내용과 최신 내용을 비교하고 어느 편집을 남길지 팀원에게 확인한다.", "method": "벡터 검색", "score": 0.7054}]}
+{"event": "agent_finish", "role": "document_worker"}
+{"event": "agent_finish", "role": "supervisor"}
+{"event": "judgment", "status": "policy_answer"}
+{"event": "write", "style": "복구할 문단 또는 조회·보류 결과부터 간결하게 설명한다. 후속 편집은 다음에 설명한다.", "reply": "규정 2.1에 따라 본 서비스의 원본 문서와 편집 이력은 모두 읽기 전용이며, 미리보기 승인은 검토 결과를 남기는 절차에 해당합니다. 복구할 문단과 후속 편집 문단이 겹쳐 미리보기가 보류된 경우에는 사고 전 내용과 최신 내용을 비교하여 어느 편집을 남길지 팀원과 확인하셔야 합니다."}
+{"event": "finish", "status": "policy_answer", "seconds": 80.1}

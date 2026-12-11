@@ -1,0 +1,15 @@
+{"event": "start", "mode": "vertex_ai", "model": "gemini-3.8-flash", "embedding": "gemini-embedding-001", "run_id": "20261211T192104_f213631c", "case": "missing", "data": "versions_base.json", "message": "D999 문서의 V002가 사고 직후 저장본입니다. 잘못 덮어쓴 문단의 부분 복구 미리보기를 만들어 주세요."}
+{"event": "analysis", "intent": "recovery", "emotion": "중립", "uncertain": false, "evidence": "", "document_id": "D999", "version_id": "V002", "use_latest": false, "expected_before": "", "expected_latest": "", "include": [], "exclude": [], "unclear_scope": false, "style": "복구할 문단 또는 조회·보류 결과부터 간결하게 설명한다. 후속 편집은 다음에 설명한다.", "pending": ""}
+{"event": "agent_start", "role": "supervisor"}
+{"event": "agent_start", "role": "document_worker"}
+{"event": "agent_start", "role": "system_worker"}
+{"event": "mcp_connected", "server": "document-version-history", "protocol": "2025-11-25"}
+{"event": "mcp_call", "tool": "get_document_versions", "arguments": {"document_id": "D999", "incident_version_id": "V002"}}
+{"event": "mcp_result", "result": {"error": "unknown_document"}}
+{"event": "agent_finish", "role": "system_worker"}
+{"event": "rag_result", "query": "잘못 덮어쓴 문단 부분 복구 미리보기 D999", "articles": [{"source": "recovery_policy.txt", "article": "1.1", "text": "1.1 부분 복구 범위\n사고 직전 저장본과 사고 직후 저장본을 문단 ID 기준으로 비교한다. 본문이 달라진 문단 가운데 최신본에 사고 전 내용으로 이미 돌아온 문단을 제외한다. 남은 후보 중 복구 대상으로 지정된 문단의 본문만 바꾼 미리보기를 만든다. 나머지 문단은 최신본의 내용과 순서를 유지한다.", "method": "벡터 검색", "score": 0.7642}, {"source": "recovery_policy.txt", "article": "1.2", "text": "1.2 후속 편집과 충돌 확인\n사고 직후 저장본과 최신본을 같은 문단 ID로 비교해 팀원이 나중에 편집한 문단을 찾는다. 복구할 문단과 후속 편집 문단이 겹치면 미리보기를 보류한다. 겹친 문단의 사고 전 내용과 최신 내용을 비교하고 어느 편집을 남길지 팀원에게 확인한다.", "method": "벡터 검색", "score": 0.7572}, {"source": "recovery_policy.txt", "article": "2.1", "text": "2.1 미리보기 검토\n복구안이 만들어졌을 때만 검토자에게 승인 또는 거절을 요청한다. 승인과 거절은 미리보기의 검토 결과를 남기는 절차다. 원본 문서와 편집 이력은 읽기 전용이다.", "method": "벡터 검색", "score": 0.7133}]}
+{"event": "agent_finish", "role": "document_worker"}
+{"event": "agent_finish", "role": "supervisor"}
+{"event": "judgment", "status": "unknown_document"}
+{"event": "write", "style": "복구할 문단 또는 조회·보류 결과부터 간결하게 설명한다. 후속 편집은 다음에 설명한다.", "reply": "요청하신 D999 문서 ID를 시스템에서 찾지 못했습니다. 올바른 문서 정보로 다시 시도할 수 있도록 문서 ID를 확인해 주시기 바랍니다."}
+{"event": "finish", "status": "unknown_document", "seconds": 55.275}

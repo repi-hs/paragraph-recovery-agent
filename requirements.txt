@@ -1,2 +1,7 @@
-langgraph==1.2.25
+langchain==1.4.5
+langchain-core==1.9.4
+langchain-google-genai==4.4.2
+langgraph==1.2.15
 mcp==1.30.0
+pydantic==2.13.5
+python-dotenv==1.2.4

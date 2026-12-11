@@ -1,0 +1,3 @@
+{"event": "start", "mode": "vertex_ai", "model": "gemini-3.8-flash", "embedding": "gemini-embedding-001", "run_id": "20261211T192532_493f30e8", "case": "unknown", "data": "versions_base.json", "message": "프린터의 무선 연결 비밀번호를 재설정해 주세요."}
+{"event": "analysis", "intent": "unsupported", "emotion": "중립", "uncertain": false, "evidence": "", "document_id": "", "version_id": "", "use_latest": false, "expected_before": "", "expected_latest": "", "include": [], "exclude": [], "unclear_scope": false, "style": "복구할 문단 또는 조회·보류 결과부터 간결하게 설명한다. 후속 편집은 다음에 설명한다.", "pending": ""}
+{"event": "finish", "status": "unsupported", "seconds": 7.923}

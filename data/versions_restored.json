@@ -1,0 +1,109 @@
+{
+  "documents": {
+    "D001": {
+      "title": "공동 편집 기능 이용 조사",
+      "latest_version_id": "V005",
+      "versions": [
+        {
+          "version_id": "V001",
+          "parent_version_id": null,
+          "saved_at": "2026-12-04T14:00:00+09:00",
+          "editor": "작성자 A",
+          "paragraphs": [
+            {
+              "paragraph_id": "P01",
+              "text": "공동 편집 기능 이용 조사"
+            },
+            {
+              "paragraph_id": "P02",
+              "text": "설문 응답 24명 중 18명이 공동 편집 기능을 이용했다."
+            },
+            {
+              "paragraph_id": "P03",
+              "text": "공동 편집 기능 이용 조사 설문지."
+            }
+          ]
+        },
+        {
+          "version_id": "V002",
+          "parent_version_id": "V001",
+          "saved_at": "2026-12-04T14:10:00+09:00",
+          "editor": "작성자 A",
+          "paragraphs": [
+            {
+              "paragraph_id": "P01",
+              "text": "공동 편집 기능 이용 조사"
+            },
+            {
+              "paragraph_id": "P02",
+              "text": "임시 문장으로 덮어쓴 상태다."
+            },
+            {
+              "paragraph_id": "P03",
+              "text": "공동 편집 기능 이용 조사 설문지."
+            }
+          ]
+        },
+        {
+          "version_id": "V005",
+          "parent_version_id": "V002",
+          "saved_at": "2026-12-04T14:25:00+09:00",
+          "editor": "검토자 B",
+          "paragraphs": [
+            {
+              "paragraph_id": "P01",
+              "text": "공동 편집 기능 이용 조사"
+            },
+            {
+              "paragraph_id": "P02",
+              "text": "설문 응답 24명 중 18명이 공동 편집 기능을 이용했다."
+            },
+            {
+              "paragraph_id": "P03",
+              "text": "공동 편집 기능 이용 조사 설문지. 팀 검토본, 2026."
+            }
+          ]
+        }
+      ]
+    },
+    "D002": {
+      "title": "팀 발표 준비 회의록",
+      "latest_version_id": "V012",
+      "versions": [
+        {
+          "version_id": "V010",
+          "parent_version_id": null,
+          "saved_at": "2026-12-04T16:00:00+09:00",
+          "editor": "작성자 C",
+          "paragraphs": [
+            {"paragraph_id": "P11", "text": "팀 발표 준비 회의록"},
+            {"paragraph_id": "P12", "text": "총 5명이 자료 검토에 참여했다."},
+            {"paragraph_id": "P13", "text": "후속 일정: 다음 주에 발표 자료를 검토한다."}
+          ]
+        },
+        {
+          "version_id": "V011",
+          "parent_version_id": "V010",
+          "saved_at": "2026-12-04T16:10:00+09:00",
+          "editor": "작성자 C",
+          "paragraphs": [
+            {"paragraph_id": "P11", "text": "팀 발표 준비 회의록"},
+            {"paragraph_id": "P12", "text": "임시 메모로 덮어쓴 상태다."},
+            {"paragraph_id": "P13", "text": "후속 일정: 다음 주에 발표 자료를 검토한다."}
+          ]
+        },
+        {
+          "version_id": "V012",
+          "parent_version_id": "V011",
+          "saved_at": "2026-12-04T16:20:00+09:00",
+          "editor": "검토자 D",
+          "paragraphs": [
+            {"paragraph_id": "P11", "text": "팀 발표 준비 회의록"},
+            {"paragraph_id": "P12", "text": "임시 메모로 덮어쓴 상태다."},
+            {"paragraph_id": "P13", "text": "후속 일정: 금요일 오후 3시에 발표 자료를 검토한다."}
+          ]
+        }
+      ]
+    }
+  }
+}

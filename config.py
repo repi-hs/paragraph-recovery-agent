@@ -32,25 +32,40 @@ REQUIRED_ARTICLES = {"1.1", "1.2"}
 
 QuestionPurpose = Literal["recovery", "comparison", "snapshot", "policy", "history", "unsupported"]
 
-_DOCUMENT_CONTEXT = re.compile(r"문단|단락|문장|문서|보고서|본문|팀원|편집|덮어\s*(?:쓰|썼|쓴|써|씌)")
+_DOCUMENT_CONTEXT = re.compile(r"문단|단락|문장|문서|보고서|회의록|본문|팀원|편집|덮어\s*(?:쓰|썼|쓴|써|씌)")
 _ACCIDENT = re.compile(r"덮어\s*(?:쓰|썼|쓴|써|씌)|사고\s*(?:전|직후|가)|잘못\s*(?:편집|수정|바꿨|저장|지웠)")
 _RECOVERY_TERM = re.compile(r"복구|복원|원복|되살|되돌|살려|되찾|미리\s*보기|원래\s*(?:대로|내용)")
+_BEFORE_STATE = (
+    r"(?:사고\s*(?:이전|전)|(?:덮어\s*쓰기|편집|수정)\s*전)"
+    r"\s*(?:의\s*)?(?:(?:상태|내용|문장|문단|본문)\s*)?으?로"
+)
 _RECOVERY_ACTION = re.compile(
     r"(?:복구|복원|원복)\s*(?:를\s*)?(?:해\s*(?:보|봐|주|줘|줄|[.?!]?$)|하고\s*싶|할\s*수|가능|부탁)"
     r"|되살(?:려(?!면)|릴\s*수)|되돌(?:려|리고\s*싶|릴\s*수)|살려\s*(?:줘|주세요)"
     r"|미리\s*보기를?\s*(?:만들|보여|띄워|볼\s*수)|복구\s*(?:초안|안)을?\s*(?:만들|보여)"
     r"|원래\s*(?:대로|내용(?:으로)?)\s*(?:바꿔|돌려)"
+    r"|돌려\s*(?:놔|놓(?:아|고\s*싶(?!지)|을\s*수\s*있))"
+    rf"|{_BEFORE_STATE}\s*(?:바꿔|돌려)\s*(?:줘|주세요|달라|줄\s*(?:래|수\s*있)|(?=[.!?]|$))"
 )
 _PREVIEW_ACTION = re.compile(
     r"미리\s*보기(?:로|를|는)?\s*[,，]?\s*"
     r"(?:(?:승인|거절|반려)(?:은|는)?\s*하지\s*말고\s*)?(?:먼저\s*)?(?:만들|보여|띄워|볼\s*수)"
 )
+_NEGATED_VERB = r"(?:(?:지(?:는|도)?|진)\s*(?:마|말|않)|면\s*안\s*(?:돼|되))"
+_NEGATED_ACTION = r"(?:서는|선)\s*안\s*(?:돼|되)"
+RESTORE_NEGATION = (
+    rf"(?:되돌리|되살리|돌려\s*놓){_NEGATED_VERB}"
+    rf"|(?:되돌려|되살려|돌려\s*(?:놔|놓아)){_NEGATED_ACTION}"
+    rf"|돌려\s*(?:놔|놓아)\s*주{_NEGATED_VERB}"
+    r"|돌려\s*놓고\s*싶지\s*않"
+    rf"|{_BEFORE_STATE}\s*(?:바꾸|돌리|(?:바꿔|돌려)\s*주){_NEGATED_VERB}"
+    rf"|{_BEFORE_STATE}\s*(?:바꿔|돌려){_NEGATED_ACTION}"
+)
 _RECOVERY_NEGATION = re.compile(
     r"(?:복구|복원|원복)(?:는|를|도|을)?\s*(?:(?:일단|우선|지금은|당장은|잠깐)\s*)?"
     r"(?:하(?:지(?:는|도)?|진)\s*(?:마|말|않)|하면\s*안\s*(?:돼|되)"
     r"|말고|없이|대신|보류|중단|안\s*(?:하|해|할)|(?:할\s*)?(?:필요|생각)(?:은|가)?\s*없)"
-    r"|(?:되돌리|되살리)(?:(?:지(?:는|도)?|진)\s*(?:마|말|않)|면\s*안\s*(?:돼|되))"
-    r"|(?:되돌려|되살려)(?:서는|선)\s*안\s*(?:돼|되)"
+    rf"|{RESTORE_NEGATION}"
     r"|미리\s*보기(?:는|를|도)?\s*(?:(?:일단|우선|지금은|당장은|잠깐)\s*)?"
     r"(?:없이|말고|대신|보류|필요(?:는|가)?\s*없|(?:만들|보여\s*주|띄우)지\s*(?:마|말|않))"
 )
@@ -64,6 +79,7 @@ _REQUEST_IDS = re.compile(
     r"(?:에서|이랑|은|는|이|가|을|를|의|에|로|과|와|랑)?",
     re.IGNORECASE,
 )
+_DOCUMENT_ID = re.compile(r"(?<![a-z0-9])d\s*-?\s*[0-9]+(?![a-z0-9])", re.IGNORECASE)
 _PARAGRAPH_ID = re.compile(r"(?<![a-z0-9])p\s*-?\s*[0-9]+(?![a-z0-9])", re.IGNORECASE)
 _SCOPED_PARAGRAPH = re.compile(
     rf"{_PARAGRAPH_ID.pattern}\s*(?:문단|단락)?(?:에는|에|은|는|을|를|만)?\s*$",
@@ -76,7 +92,7 @@ _SNAPSHOT_SOURCE = re.compile(r"저장본|버전|판본|원문")
 _SNAPSHOT_CONTENT = re.compile(r"내용|본문|문구|텍스트|원문|전문|전체|보여|읽어|열어|뭐라고|적혀|써\s*있|쓰여|담겨")
 _BARE_RECOVERY = re.compile(
     r"^(?:(?:이것|이거|지금|그냥|원래대로|다시)\s+)*(?:(?:부분\s*)?(?:복구|복원|원복)"
-    r"|되살려|되돌(?:려|리)|미리\s*보기)"
+    rf"|되살려|되돌(?:려|리)|돌려\s*(?:놓|놔)|{_BEFORE_STATE}|미리\s*보기)"
 )
 _COMPARISON = re.compile(
     r"비교|차이|변경\s*(?:점|사항|내용|여부)|편집\s*(?:내용|내역)|수정\s*내역|후속\s*(?:편집|수정)"
@@ -253,7 +269,7 @@ def classify_question(query: str, *, has_ids: bool) -> QuestionPurpose:
         return "snapshot"
     if has_paragraph and _PARAGRAPH_CONTENT.search(query):
         return "comparison"
-    if _HISTORY.search(query) and (about_document or _HISTORY.match(without_ids)):
+    if _HISTORY.search(query) and (about_document or _DOCUMENT_ID.search(query) or _HISTORY.match(without_ids)):
         return "history"
     if recovery_context:
         return "recovery"

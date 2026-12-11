@@ -113,6 +113,12 @@ class RecoveryAgentTests(unittest.TestCase):
         self.assertLess(steps.index("paused"), steps.index("approval"))
         self.assertLess(steps.index("approval"), steps.index("finish"))
 
+        dialogue = "D1 V2에서 P02만 다시 돌려놔 줄래? 참고문헌은 그대로 둬.\ny\n종료\n"
+        _, traces = run_dialogue(dialogue)
+        self.assertEqual(len(traces), 1)
+        self.assert_status(traces[0], "approved")
+        self.assertEqual(event(traces[0], "comparison")["preview"], comparison["preview"])
+
     def test_latest_version_alone_changes_recovery_outcome(self):
         baseline = event(self.neutral_trace, "mcp_result")["result"]
         _, trace = run_case("--case", "neutral", "--data", "data/versions_overlap.json")
@@ -238,11 +244,11 @@ class RecoveryAgentTests(unittest.TestCase):
         self.assertNotIn("paused", {entry["event"] for entry in trace})
 
     def test_interactive_answers_policy_history_and_unrelated_questions(self):
-        questions = "승인하면 원본도 바뀌어?\n프린터 연결\nD001 최신 버전 뭐야?\n"
+        questions = "승인하면 원본도 바뀌어?\n프린터 연결\nD001 최신 버전 뭐야?\nD2 발표 준비 자료의 최근 저장본은 몇 버전이야?\n"
         stdout, traces = run_dialogue(questions, "--interactive")
         statuses = [event(trace, "finish")["status"] for trace in traces]
-        self.assertEqual(statuses, ["policy_answer", "no_policy", "history_answer"])
-        policy, unrelated, history = traces
+        self.assertEqual(statuses, ["policy_answer", "no_policy", "history_answer", "history_answer"])
+        policy, unrelated, history, recent = traces
         self.assertIn("2.1", self.articles(policy))
         self.assertIn("검토 상태", event(policy, "draft")["reply"])
         self.assertIn("원본", event(policy, "draft")["reply"])
@@ -251,6 +257,8 @@ class RecoveryAgentTests(unittest.TestCase):
         self.assertEqual(event(history, "mcp_call")["tool"], "get_document_history")
         self.assertEqual(event(history, "mcp_result")["result"]["latest_version_id"], "V003")
         self.assertIn("V003", event(history, "draft")["reply"])
+        self.assertEqual(event(recent, "mcp_call")["tool"], "get_document_history")
+        self.assertEqual(event(recent, "mcp_result")["result"]["latest_version_id"], "V012")
         self.assertTrue(stdout.rstrip().endswith("질문>"))
 
     def test_multiple_document_ids_request_clarification(self):
@@ -354,6 +362,12 @@ class RecoveryAgentTests(unittest.TestCase):
         self.assertEqual(event(trace, "paused")["target"], "preview")
         self.assertEqual(event(trace, "approval")["decision"], "reject")
 
+        question = "팀원 수정까지 잃을까 봐 걱정돼. D001 V002에서 P02를 편집 전 문장으로 바꿔 줄래?"
+        _, trace = run_case("--message", question, decision_input="n\n")
+        self.assert_status(trace, "rejected")
+        self.assertEqual(event(trace, "analysis")["emotion"], "불안")
+        self.assertEqual(event(trace, "comparison")["affected"], ["P02"])
+
     def test_credit_card_approval_question_is_outside_document_policy(self):
         _, trace = run_case("--message", "승인 실패한 신용카드 이유가 뭐야?")
         self.assert_status(trace, "no_policy")
@@ -367,6 +381,10 @@ class RecoveryAgentTests(unittest.TestCase):
             ("D001 V002 문단 잘못 덮어썼는데 미리보기는 필요 없어요.", "no_policy"),
             ("D001 V002에서 P02는 일단 그대로 두고 나머지를 복구해 주세요.", "unaffected_paragraph"),
             ("D001 V002 P02랑 P03 중 P03만 복구해줘.", "unaffected_paragraph"),
+            ("D001 V002에서 P02를 돌려놓지는 말고 변경 사항을 보여줘.", "comparison_answer"),
+            ("D001 V002에서 P02는 돌려놓지 말고 나머지 문단을 복구해 줘.", "unaffected_paragraph"),
+            ("D2 V11에서 P12는 돌려놔 주지 말고 P13만 복구해 줘.", "unaffected_paragraph"),
+            ("D2 V11에서 P12는 사고 전 상태로 바꾸지 말고 나머지만 복원해 줘.", "unaffected_paragraph"),
         )
         for question, status in cases:
             with self.subTest(question=question):

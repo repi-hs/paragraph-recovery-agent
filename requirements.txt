@@ -3,5 +3,6 @@ langchain-core==1.9.4
 langchain-google-genai==4.4.2
 langgraph==1.2.15
 mcp==1.30.0
+numpy==2.5.5
 pydantic==2.13.5
 python-dotenv==1.2.4

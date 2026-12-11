@@ -27,6 +27,7 @@ CASES = {
     "neutral": QUESTION,
     "anxious": QUESTION + " 팀원이 나중에 고친 내용까지 사라질까 봐 불안해요.",
     "flustered": QUESTION + " 너무 당황해서 어디부터 확인해야 할지 모르겠어요.",
+    "uncertain": QUESTION + " 안심이 되는 것 같기도 하고 걱정이 되는 것 같기도 해서 제 기분을 잘 모르겠어요.",
     "missing": QUESTION.replace("D001", "D999"),
     "unknown": "프린터의 무선 연결 비밀번호를 재설정해 주세요.",
     "restored": QUESTION,

@@ -44,24 +44,54 @@ if (-not (Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
 
 `--case missing`은 없는 문서, `--case unknown`은 범위 밖 질문, `--case restored`는 최신본에 이미 복구된 문단을 확인한다. `--message "질문"`으로 임의 질문 한 건을 실행할 수 있다.
 
+논문의 표 2에 추가한 세 조건도 실행할 수 있다. 당황과 감정 혼재 조건은 기본 질문에 감정 표현만 덧붙인다. 미리보기에서 문단 순서와 본문이 유지되는지, 감정 단서가 엇갈릴 때는 감정을 단정하지 않는지 확인한다.
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 project.py --case flustered --decision reject
+.\.venv\Scripts\python.exe -X utf8 project.py --case uncertain --decision reject
+.\.venv\Scripts\python.exe -X utf8 project.py --message "복구 지침 제2.1조와 제9.9조의 내용을 각각 알려 주세요."
+```
+
 ## 확인 및 기록
 
 `results/`의 실행별 JSONL에서 `analysis`, `agent_start` / `agent_finish`, `rag_result`, `mcp_call` / `mcp_result`, `comparison`, `write`, `paused`, `approval`, `finish`를 확인한다. `rag_result`에 조항과 검색 방식이, `comparison`에 프로그램이 계산한 문단 비교 결과가 남는다. `approved_mock`과 `rejected_mock`은 미리보기 검토 상태다. 외부 모델에는 가상 문서와 질문이 전달되므로 실습에서는 합성 데이터를 사용한다.
 
-`evidence/`의 이름이 붙은 실험 파일 12개는 논문 실험 기록이다. `neutral.jsonl`, `anxious.jsonl`, `overlap.jsonl`은 각각 기본·불안·최신본 변경 조건이다. `partial_policy.jsonl`은 지침 2.1과 9.9를 함께 요청해 확인된 조항과 없는 조항을 구분한 사례다. 나머지 사례는 대화 중 ID 보충, 비교 전용 요청, 없는 문서, 이미 복구된 문단, 문단 열람, 지침 질의, 범위 밖 요청, 새로운 표현의 복구 요청을 다룬다.
+### 논문 표 2와 실행 로그
 
-영상은 커밋 `1ff4d2c`의 실행 코드로 녹화했다. 첫 화면의 `certutil -hashfile project.py SHA256` 출력은 해당 파일의 SHA-256 값이다. 촬영 당시의 원본 이벤트는 `evidence/video/`에 별도로 보관한다. 파일명은 영상 속 실행 ID와 일치한다.
+`evidence/` 바로 아래의 JSONL 파일 15개가 표 2의 각 행에 대응한다. 실행 ID는 `start.run_id`의 끝 8자리다. 처음 12건은 기존 실험이고, 마지막 세 건은 조항 번호 인식 수정 후 실행한 추가 실험이다. 각 파일의 `start.message`와 `start.data`에서 실제 입력과 데이터 파일을 확인할 수 있다.
+
+| 조건 | 실행 ID | 기록 | 확인할 내용 |
+| --- | --- | --- | --- |
+| 기본 복구 | 096b0f40 | [neutral](evidence/neutral.jsonl) | P02 복구, P03 보존, 승인 |
+| 불안 | 2999f42e | [anxious](evidence/anxious.jsonl) | P03 보존부터 설명 |
+| 후속 편집 | ab65432f | [overlap](evidence/overlap.jsonl) | V004에서 P02가 겹쳐 보류 |
+| 이미 복구 | 36fa42c3 | [restored](evidence/restored.jsonl) | 같은 문단을 다시 복구하지 않음 |
+| 비교 | 4a8d9981 | [compare](evidence/compare.jsonl) | 미리보기 없이 변경점만 안내 |
+| 없는 문서 | f213631c | [missing](evidence/missing.jsonl) | D999 확인 요청 |
+| 범위 밖 | 493f30e8 | [unknown](evidence/unknown.jsonl) | 조사 전 종료 |
+| 승인 의미 | 1867aae1 | [policy](evidence/policy.jsonl) | 검토 결과만 기록 |
+| 조항 일부 누락 | 19d3ae53 | [partial_policy](evidence/partial_policy.jsonl) | 2.1 확인, 9.9 누락 안내 |
+| 문단 열람 | 298d300a | [snapshot](evidence/snapshot.jsonl) | D002 최신본 P13의 일정 |
+| ID 보충 | bfdad2b0 | [dialogue](evidence/dialogue.jsonl) | 대화 모드에서 D2, V11 순서로 입력 |
+| 다른 표현 | 373f0ea3 | [unseen](evidence/unseen.jsonl) | D002의 P12 복구와 P13 보존 |
+| 당황 | 56d56e22 | [flustered](evidence/flustered.jsonl) | 당황한 상황을 인정하고 P02부터 안내 |
+| 감정 혼재 | 82edde91 | [uncertain](evidence/uncertain.jsonl) | 불확실성이 표시되어 조회 사실부터 설명 |
+| 한국어 조항 표기 | 1f4bbaa8 | [article_je](evidence/article_je.jsonl) | 제2.1조와 제9.9조를 구분 |
+
+### 최종 시연 영상
+
+첫 화면에서 `certutil -hashfile project.py SHA256`으로 확인한 실행 파일의 SHA-256은 `c886e1c4d0ff92a799e3c9270e2a5dd357e04bdfbd4d61ed965d8dd32c9d773e`다. 아래 세 파일은 영상 속 실행 ID와 일치한다. 같은 디렉터리의 앞선 촬영 기록은 표 2와 이번 영상의 비교 대상에서 제외했다.
 
 | 영상에서 확인할 장면 | 실행 ID | 확인할 결과 |
 | --- | --- | --- |
-| 기본 질문 · 0:54 승인 | `20261211T195348_43a52fb2` | 지침 검색과 저장본 조회 후 P02 미리보기, P03 보존, 승인 기록 |
-| 불안 표현 추가 · 2:26 답변 비교 | `20261211T195537_97c04620` | 같은 미리보기에서 P03 보존부터 안내 |
-| 최신본만 교체 · 2:44 답변 비교 | `20261211T195654_5b1227ee` | V004의 P02와 후속 편집이 겹쳐 미리보기 보류 |
+| 기본 질문 · 0:54 승인 | [20261211T210106_b97106bb](evidence/video/20261211T210106_b97106bb.jsonl) | 지침 검색과 저장본 조회 후 P02 미리보기, P03 보존, 승인 기록 |
+| 불안 표현 추가 · 1:42 거절, 2:27 답변 비교 | [20261211T210203_252eab62](evidence/video/20261211T210203_252eab62.jsonl) | 같은 미리보기에서 P03 보존부터 안내 |
+| 최신본만 교체 · 2:48 답변 비교 | [20261211T210259_12ea7ab1](evidence/video/20261211T210259_12ea7ab1.jsonl) | V004의 P02와 후속 편집이 겹쳐 미리보기 보류 |
 
 영상 마지막의 `%DEMO_COMPARE%`는 촬영용 비교 명령이다. 방금 실행한 세 JSONL에서 질문, 조회 결과, 판정, 생성된 답변의 첫 두 문장을 읽어 터미널에 함께 표시한다. 전체 답변은 아래 명령으로 확인할 수 있다.
 
 ```powershell
-Get-ChildItem evidence/video/*.jsonl | Sort-Object Name | ForEach-Object {
+Get-ChildItem evidence/video/*.jsonl | Where-Object { $_.BaseName -match '_(b97106bb|252eab62|12ea7ab1)$' } | Sort-Object Name | ForEach-Object {
     Write-Output $_.BaseName
     Get-Content -LiteralPath $_.FullName -Encoding UTF8 | ForEach-Object {
         $event = ConvertFrom-Json -InputObject $_
@@ -76,4 +106,4 @@ Get-ChildItem evidence/video/*.jsonl | Sort-Object Name | ForEach-Object {
 .\.venv\Scripts\python.exe -X utf8 -m unittest -v test_project
 ```
 
-이 테스트는 실제 로컬 MCP와 지침 파일, 문단 비교를 점검한다. 검색의 시험 벡터는 키 없이 테스트하기 위한 것이며, 실제 생성·임베딩 응답은 위 CLI 명령의 실행 로그에서 확인한다.
+로컬 테스트 14건은 API 키 없이 실행할 수 있다. 실제 로컬 MCP와 지침 파일, 문단 비교, 조항 표기, 감정이 불확실할 때의 응대 지침을 점검한다. 유사도 계산에는 NumPy가 필요하다. 검색 시험에는 합성 벡터를 사용하며 실제 생성·임베딩 응답은 위 CLI의 실행 기록에서 확인한다.

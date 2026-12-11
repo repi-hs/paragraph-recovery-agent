@@ -34,7 +34,8 @@ class State(TypedDict, total=False):
 
 
 ID_PATTERN = re.compile(r"(?<![A-Za-z0-9])([DVP])[ \t]*-?[ \t]*([0-9]{1,9})(?![A-Za-z0-9])", re.I)
-ARTICLE_PATTERN = re.compile(r"(?<![\w.])[0-9]+\.[0-9]+(?![0-9.])")
+# '제9.9조'와 문장 끝의 '9.9.'를 허용하되 2.1.3의 일부를 조항으로 읽지 않는다.
+ARTICLE_PATTERN = re.compile(r"(?<![\w.])(?:제[ \t]*)?([0-9]+\.[0-9]+)(?![0-9]|\.[0-9])")
 DOCUMENT_INTENTS = {"recovery", "comparison", "snapshot", "history"}
 DIFF_INTENTS = {"recovery", "comparison"}
 ERROR_TEXT = {

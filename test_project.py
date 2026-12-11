@@ -9,7 +9,7 @@ from mcp import StdioServerParameters
 
 import config
 from gemini_agents import Analysis
-from project import call_mcp, compare_versions, judge, verify_analysis
+from project import ARTICLE_PATTERN, call_mcp, compare_versions, judge, verify_analysis
 from rag_tools import PolicySearch
 
 
@@ -112,6 +112,36 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
             })
             self.assertEqual(facts["status"], status)
             self.assertEqual(facts["missing_articles"], ["9.9"])
+
+    async def test_korean_article_notation_preserves_missing_numbers(self):
+        policies = PolicySearch(config.DOC_FILE, TestEmbeddings())
+        for question in (
+            "복구 지침 2.1과 제9.9조의 내용을 각각 알려 주세요.",
+            "복구 지침 제2.1조와 제9.9조를 알려 주세요.",
+            "확인할 조항은 제 2.1 조, 9.9.",
+        ):
+            with self.subTest(question=question):
+                requested = tuple(ARTICLE_PATTERN.findall(question))
+                self.assertEqual(requested, ("2.1", "9.9"))
+                rows = await policies.search(question, exact=requested)
+                facts = judge(analysis(intent="policy"), {
+                    "system": None, "searched": True, "articles": rows, "requested_articles": requested,
+                })
+                self.assertEqual(facts["status"], "partial_policy")
+                self.assertEqual(facts["missing_articles"], ["9.9"])
+
+    def test_article_boundaries(self):
+        self.assertEqual(ARTICLE_PATTERN.findall("복구 지침 제9.9조."), ["9.9"])
+        self.assertEqual(ARTICLE_PATTERN.findall("지침 9.9."), ["9.9"])
+        self.assertEqual(ARTICLE_PATTERN.findall("2.1.3, 2026.12.11, v2.1"), [])
+
+    def test_uncertain_emotion_does_not_assert_a_feeling(self):
+        for uncertain, evidence in ((True, "걱정"), (False, "사용자가 말하지 않은 감정")):
+            raw = {**analysis(), "emotion": "불안", "uncertain": uncertain, "evidence": evidence}
+            parsed, pending = verify_analysis(raw, [config.CASES["uncertain"]])
+            self.assertEqual(pending, "")
+            self.assertTrue(parsed["uncertain"])
+            self.assertEqual(parsed["style"], config.UNCERTAIN_STYLE)
 
     async def test_real_document_lookup_and_vector_retrieval(self):
         policies = PolicySearch(config.DOC_FILE, TestEmbeddings())

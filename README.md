@@ -19,37 +19,75 @@ if (-not (Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
 `.env`의 `GEMINI_API_KEY`에 수업용 **Vertex AI 익스프레스 모드 키**를 설정한다. 기본 생성 모델은 `gemini-3.8-flash`, 임베딩 모델은 `gemini-embedding-001`이다. 계정에서 다른 모델을 사용해야 하면 `.env`의 `GEMINI_MODEL` 또는 `GEMINI_EMBED_MODEL`을 지정한다. `.env`는 Git과 배포 ZIP에서 제외한다. [Google Cloud의 익스프레스 모드 API 안내](https://docs.cloud.google.com/gemini/platform/models/start/express-mode/express-mode-api-quickstart?hl=en)를 참조한다.
 
 ```powershell
-.\.venv\Scripts\python.exe -X utf8 project.py
+.\.venv\Scripts\python.exe -X utf8 project.py --brief
 ```
 
 대화 모드에서 질문을 입력한다. 문서·버전 ID가 없으면 확인 질문에 이어 답할 수 있다. `D2`와 `V11`은 각각 `D002`와 `V011`로 인식한다. 미리보기 뒤 `y` 또는 `n`을 입력하면 그래프가 재개된다. `종료`로 대화를 마친다.
 
+영상에서는 `--brief`를 써서 검색한 조항과 실제로 읽은 저장본, 감정의 근거와 답변이 한 화면에 보이도록 했다. 옵션을 빼면 세부 이벤트도 터미널에 출력된다. 두 방식 모두 `results/`에 전체 JSONL을 기록한다.
+
 | 질문 예시 | 동작 |
 | --- | --- |
-| D001의 사고 직후 저장본은 V002예요. 덮어쓴 문단을 복구할 미리보기를 보여 주세요. | 버전 비교와 지침에 근거해 미리보기 또는 팀원 확인을 제시한다. |
-| D001 V002부터 바뀐 문단만 확인하고 싶어요. | 차이를 계산해 보여 주고 승인 단계 없이 종료한다. |
-| D002 최신본의 P13에는 뭐라고 적혀 있나요? | MCP에서 해당 문단의 본문을 읽는다. |
-| 미리보기를 승인하면 원본에 적용되나요? | 복구 지침의 승인 범위를 설명한다. |
-| 조회 가능한 문서가 있나요? | 가상 문서 목록을 조회한다. |
+| 팀 보고서 D001에서 문단을 잘못 덮어썼어. 그 직후 저장본이 V002야. 그 문단만 복구한 모습을 미리 보여 줄래? | 사고로 바뀐 문단과 이후 편집을 비교해 미리보기 또는 팀원 확인을 제시한다. |
+| D001에서 V002 이후로 바뀐 문단만 보여 줄래? | 비교 결과를 제시하고 승인 단계 없이 종료한다. |
+| D002 최신본의 P13에는 뭐라고 적혀 있어? | MCP에서 해당 문단의 본문을 읽는다. |
+| 미리보기를 승인하면 원본에도 적용돼? | 지침에서 승인 범위를 찾아 설명한다. |
+| 어떤 문서를 볼 수 있어? | 가상 문서 목록을 조회한다. |
 
-## 같은 조건에서 비교하기
+## 영상의 세 가지 조건
+
+기본 질문을 입력한 뒤, 두 번째 실행에서는 아래 불안 표현만 이어 붙였다. 세 번째는 기본 질문을 다시 입력하고 최신 저장본만 바꿨다.
+
+> 팀 보고서 D001에서 문단을 잘못 덮어썼어. 그 직후 저장본이 V002야. 그 문단만 복구한 모습을 미리 보여 줄래?
+
+> 나 때문에 팀원이 나중에 고친 것까지 다 날아가면 어떡하지? 너무 불안해서 손이 떨려.
+
+대화 모드에서 앞의 두 실행에는 같은 데이터와 승인 입력 `y`를 사용했다. 각 실행 뒤에는 `종료`를 입력했다. 세 번째 실행은 `--data data/versions_overlap.json`을 추가했다. 다음 명령으로도 같은 질문과 데이터 조합을 재현할 수 있다.
 
 ```powershell
-.\.venv\Scripts\python.exe -X utf8 project.py --case neutral
-.\.venv\Scripts\python.exe -X utf8 project.py --case anxious
-.\.venv\Scripts\python.exe -X utf8 project.py --case neutral --data data/versions_overlap.json
+.\.venv\Scripts\python.exe -X utf8 project.py --brief --case neutral
+.\.venv\Scripts\python.exe -X utf8 project.py --brief --case anxious
+.\.venv\Scripts\python.exe -X utf8 project.py --brief --case neutral --data data/versions_overlap.json
 ```
 
-첫 실행은 V001·V002·V003을 비교한다. 두 번째는 질문에 불안 표현만 추가한다. 세 번째는 동일한 질문과 사고 전후본을 유지하고 최신본을 V004로 바꾼다. 정상 미리보기에서 P02는 사고 전 본문을 사용하고 P03은 최신 본문을 유지한다. V004의 P02에는 후속 편집이 있어 미리보기가 보류된다. 촬영과 같은 검토 결과를 재현하려면 첫 실행에서 `y`, 두 번째에서 `n`을 입력한다. 세 번째는 승인 입력 없이 종료한다. 자동 실험에서는 `--decision approve` 또는 `--decision reject`를 사용할 수 있다.
+| 영상에서 확인할 장면 | 실행 기록 | 관찰 결과 |
+| --- | --- | --- |
+| 0:36 기본 답변 · 0:49 승인 | [20261211T213609_5cc8c910](evidence/video/20261211T213609_5cc8c910.jsonl) | V003에서 P02를 먼저 안내하고 P03은 최신 상태로 유지했다. |
+| 1:24 불안 응대 · 1:37 승인 | [20261211T213714_72fc8cb1](evidence/video/20261211T213714_72fc8cb1.jsonl) | 같은 미리보기에서 사용자가 걱정한 P03의 보존을 먼저 설명했다. |
+| 2:11 최신본 변경 | [20261211T213830_d0fa6f4b](evidence/video/20261211T213830_d0fa6f4b.jsonl) | V004의 P02가 후속 편집과 겹쳐 팀원 확인을 요청했다. 승인 단계는 열리지 않았다. |
 
-`--case missing`은 없는 문서, `--case unknown`은 범위 밖 질문, `--case restored`는 최신본에 이미 복구된 문단을 확인한다. `--message "질문"`으로 임의 질문 한 건을 실행할 수 있다.
+**감정 표현 비교 · 2:26**
 
-논문의 표 2에 추가한 세 조건도 실행할 수 있다. 당황과 감정 혼재 조건은 기본 질문에 감정 표현만 덧붙인다. 미리보기에서 문단 순서와 본문이 유지되는지, 감정 단서가 엇갈릴 때는 감정을 단정하지 않는지 확인한다.
+- 중립 첫 문장  “규정 1.1에 따라 미리보기에서 덮어쓰기가 발생했던 P02 문단을 사고 직전 내용으로 표시했습니다.”
+- 불안 첫 문장  “팀원이 나중에 고친 내용까지 날아갈까 봐 많이 불안하시겠지만, 팀원이 수정한 문단 P03의 편집은 안전하게 보존할 수 있습니다.”
+
+두 실행의 검색어와 유사도 점수는 달랐다. 검색된 조항과 순서(1.2·1.1·2.1), MCP의 세 저장본, 미리보기, 승인 입력은 같았다. 답변을 먼저 생성한 뒤 승인 입력을 받는다.
+
+**최신 저장본 비교 · 2:45**
+
+V001과 V002는 고정했다. V003의 P02는 사고 직후와 같지만 V004에서는 팀원이 설문 결과를 26명 중 19명으로 수정했다. 이때 P02를 사고 전의 24명 중 18명으로 되돌리면 후속 편집이 사라지므로 미리보기를 보류했다.
+
+영상 처음에 확인한 `project.py`의 SHA-256은 `d4d8783cb56edba94cf5397299e30ade1022743fc6292935ec1ae613974be78a`이다. 마지막 두 화면의 `%DEMO_COMPARE%`는 방금 실행한 기록의 질문, 조회 결과, 판정, 답변 전문과 검토 결과를 함께 출력한 촬영용 명령이다. 아래 명령으로 세 기록에서 원문을 확인할 수 있다.
+
+```powershell
+Get-ChildItem evidence/video/*.jsonl | Where-Object { $_.BaseName -match '_(5cc8c910|72fc8cb1|d0fa6f4b)$' } | Sort-Object Name | ForEach-Object {
+    Write-Output $_.BaseName
+    Get-Content -LiteralPath $_.FullName -Encoding UTF8 | ForEach-Object {
+        $event = ConvertFrom-Json -InputObject $_
+        if ($event.event -eq 'start') { Write-Output $event.message }
+        if ($event.event -eq 'write') { Write-Output $event.reply }
+    }
+}
+```
+
+## 다른 조건 실행
+
+`--case flustered`와 `--case uncertain`은 같은 질문에 당황과 혼재된 감정을 각각 덧붙인다. `--case missing`은 없는 문서, `--case unknown`은 범위 밖 질문, `--case restored`는 최신본에 이미 복구된 문단을 확인한다. `--message "질문"`으로 임의 질문 한 건을 실행할 수 있다.
 
 ```powershell
 .\.venv\Scripts\python.exe -X utf8 project.py --case flustered --decision reject
 .\.venv\Scripts\python.exe -X utf8 project.py --case uncertain --decision reject
-.\.venv\Scripts\python.exe -X utf8 project.py --message "복구 지침 제2.1조와 제9.9조의 내용을 각각 알려 주세요."
+.\.venv\Scripts\python.exe -X utf8 project.py --message "복구 지침 제2.1조랑 제9.9조에는 각각 뭐라고 적혀 있어?"
 ```
 
 ## 확인 및 기록
@@ -58,13 +96,15 @@ if (-not (Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
 
 ### 논문 표 2와 실행 로그
 
-`evidence/` 바로 아래의 JSONL 파일 15개가 표 2의 각 행에 대응한다. 실행 ID는 `start.run_id`의 끝 8자리다. 처음 12건은 기존 실험이고, 마지막 세 건은 조항 번호 인식 수정 후 실행한 추가 실험이다. 각 파일의 `start.message`와 `start.data`에서 실제 입력과 데이터 파일을 확인할 수 있다.
+표의 링크가 논문 표 2에 사용한 15건이다. 기본·불안·후속 편집은 영상에서 실행한 세 건이고, 당황과 감정 혼재는 같은 기본 질문으로 별도 실행했다. 나머지 10건은 이전 실험 기록이다. 실행 ID는 `start.run_id`의 끝 8자리다. 이전 촬영분과 별도로 보관한 과거 기록은 아래 집계에서 제외했다.
+
+각 기록의 `start.message`와 `start.data`에 당시의 질문과 데이터 파일이 있다. 이전 질문을 그대로 실행하려면 `--case` 대신 `--message`에 그 문장을 전달한다. ID를 보충하는 경우에는 대화 모드에서 `clarification`에 기록된 순서대로 답한다.
 
 | 조건 | 실행 ID | 기록 | 확인할 내용 |
 | --- | --- | --- | --- |
-| 기본 복구 | 096b0f40 | [neutral](evidence/neutral.jsonl) | P02 복구, P03 보존, 승인 |
-| 불안 | 2999f42e | [anxious](evidence/anxious.jsonl) | P03 보존부터 설명 |
-| 후속 편집 | ab65432f | [overlap](evidence/overlap.jsonl) | V004에서 P02가 겹쳐 보류 |
+| 기본 복구 | 5cc8c910 | [neutral](evidence/video/20261211T213609_5cc8c910.jsonl) | P02 복구, P03 보존, 승인 |
+| 불안 | 72fc8cb1 | [anxious](evidence/video/20261211T213714_72fc8cb1.jsonl) | P03 보존부터 설명한 뒤 승인 |
+| 후속 편집 | d0fa6f4b | [overlap](evidence/video/20261211T213830_d0fa6f4b.jsonl) | V004에서 P02가 겹쳐 보류 |
 | 이미 복구 | 36fa42c3 | [restored](evidence/restored.jsonl) | 같은 문단을 다시 복구하지 않음 |
 | 비교 | 4a8d9981 | [compare](evidence/compare.jsonl) | 미리보기 없이 변경점만 안내 |
 | 없는 문서 | f213631c | [missing](evidence/missing.jsonl) | D999 확인 요청 |
@@ -74,36 +114,14 @@ if (-not (Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
 | 문단 열람 | 298d300a | [snapshot](evidence/snapshot.jsonl) | D002 최신본 P13의 일정 |
 | ID 보충 | bfdad2b0 | [dialogue](evidence/dialogue.jsonl) | 대화 모드에서 D2, V11 순서로 입력 |
 | 다른 표현 | 373f0ea3 | [unseen](evidence/unseen.jsonl) | D002의 P12 복구와 P13 보존 |
-| 당황 | 56d56e22 | [flustered](evidence/flustered.jsonl) | 당황한 상황을 인정하고 P02부터 안내 |
-| 감정 혼재 | 82edde91 | [uncertain](evidence/uncertain.jsonl) | 불확실성이 표시되어 조회 사실부터 설명 |
+| 당황 | 935fb0aa | [flustered](evidence/flustered.jsonl) | 당황한 상황을 인정하고 P02부터 안내 |
+| 감정 혼재 | e2621fe3 | [uncertain](evidence/uncertain.jsonl) | 불확실성이 표시되어 조회 사실부터 설명 |
 | 한국어 조항 표기 | 1f4bbaa8 | [article_je](evidence/article_je.jsonl) | 제2.1조와 제9.9조를 구분 |
 
-### 최종 시연 영상
-
-첫 화면에서 `certutil -hashfile project.py SHA256`으로 확인한 실행 파일의 SHA-256은 `c886e1c4d0ff92a799e3c9270e2a5dd357e04bdfbd4d61ed965d8dd32c9d773e`다. 아래 세 파일은 영상 속 실행 ID와 일치한다. 같은 디렉터리의 앞선 촬영 기록은 표 2와 이번 영상의 비교 대상에서 제외했다.
-
-| 영상에서 확인할 장면 | 실행 ID | 확인할 결과 |
-| --- | --- | --- |
-| 기본 질문 · 0:54 승인 | [20261211T210106_b97106bb](evidence/video/20261211T210106_b97106bb.jsonl) | 지침 검색과 저장본 조회 후 P02 미리보기, P03 보존, 승인 기록 |
-| 불안 표현 추가 · 1:42 거절, 2:27 답변 비교 | [20261211T210203_252eab62](evidence/video/20261211T210203_252eab62.jsonl) | 같은 미리보기에서 P03 보존부터 안내 |
-| 최신본만 교체 · 2:48 답변 비교 | [20261211T210259_12ea7ab1](evidence/video/20261211T210259_12ea7ab1.jsonl) | V004의 P02와 후속 편집이 겹쳐 미리보기 보류 |
-
-영상 마지막의 `%DEMO_COMPARE%`는 촬영용 비교 명령이다. 방금 실행한 세 JSONL에서 질문, 조회 결과, 판정, 생성된 답변의 첫 두 문장을 읽어 터미널에 함께 표시한다. 전체 답변은 아래 명령으로 확인할 수 있다.
-
-```powershell
-Get-ChildItem evidence/video/*.jsonl | Where-Object { $_.BaseName -match '_(b97106bb|252eab62|12ea7ab1)$' } | Sort-Object Name | ForEach-Object {
-    Write-Output $_.BaseName
-    Get-Content -LiteralPath $_.FullName -Encoding UTF8 | ForEach-Object {
-        $event = ConvertFrom-Json -InputObject $_
-        if ($event.event -eq 'write') { Write-Output $event.reply }
-    }
-}
-```
-
-촬영 기록의 `start.message`, `mcp_result`, `comparison`, `write.reply`를 차례로 비교한다. 기본·불안 조건에서 버전과 문단 비교 결과는 같지만 검색된 조항의 순위와 구성은 달라질 수 있다. 승인·거절 입력은 답변을 생성한 뒤에 받는다.
+### 로컬 테스트
 
 ```powershell
 .\.venv\Scripts\python.exe -X utf8 -m unittest -v test_project
 ```
 
-로컬 테스트 14건은 API 키 없이 실행할 수 있다. 실제 로컬 MCP와 지침 파일, 문단 비교, 조항 표기, 감정이 불확실할 때의 응대 지침을 점검한다. 유사도 계산에는 NumPy가 필요하다. 검색 시험에는 합성 벡터를 사용하며 실제 생성·임베딩 응답은 위 CLI의 실행 기록에서 확인한다.
+로컬 테스트 15건은 API 키 없이 실행할 수 있다. 실제 로컬 MCP와 지침 파일, 문단 비교, 조항 표기, 감정이 불확실할 때의 응대 지침, 요약 화면과 전체 기록의 보존을 점검한다. 유사도 계산에는 NumPy가 필요하다. 검색 시험에는 합성 벡터를 사용하며 실제 생성·임베딩 응답은 위 CLI의 실행 기록에서 확인한다.

@@ -1,7 +1,11 @@
 """API 키 없이 검증할 수 있는 지침, MCP, 문단 판단과 입력 검증을 시험한다."""
 
+from contextlib import redirect_stdout
 from copy import deepcopy
+from io import StringIO
+import json
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 
 from langchain_core.embeddings import Embeddings
@@ -9,7 +13,7 @@ from mcp import StdioServerParameters
 
 import config
 from gemini_agents import Analysis
-from project import ARTICLE_PATTERN, call_mcp, compare_versions, judge, verify_analysis
+from project import ARTICLE_PATTERN, Log, call_mcp, compare_versions, evidence_text, judge, verify_analysis
 from rag_tools import PolicySearch
 
 
@@ -63,6 +67,31 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(diff["preview"][1]["text"], versions["before"]["paragraphs"][1]["text"])
         self.assertEqual(diff["preview"][2], versions["latest"]["paragraphs"][2])
         self.assertEqual(config.BASE_DATA.read_bytes(), source)
+
+    async def test_brief_display_preserves_evidence(self):
+        versions = await self.versions()
+        diff = compare_versions(versions, [], [], preview=True)
+        articles = await PolicySearch(config.DOC_FILE, TestEmbeddings()).search("복구", include=("1.1", "1.2"))
+        facts = {"status": "preview_ready", "comparison": diff, "articles": articles}
+        display = StringIO()
+        with TemporaryDirectory(dir=config.ROOT) as folder, redirect_stdout(display):
+            path = config.ROOT / folder / "run.jsonl"
+            log = Log(path, brief=True)
+            log.emit("analysis", emotion="불안", evidence="손이 떨려", uncertain=False)
+            log.emit("mcp_call", tool="get_document_versions", arguments={"document_id": "D001"})
+            log.emit("mcp_result", result=versions)
+            log.emit("rag_result", query="복구", articles=articles)
+            log.emit("comparison", **diff)
+            log.emit("write", reply="응답 전문")
+            rows = [json.loads(line) for line in path.read_text("utf8").splitlines()]
+        self.assertEqual(rows[2]["result"], versions)
+        self.assertEqual(rows[3]["articles"], articles)
+        self.assertEqual(rows[-1]["reply"], "응답 전문")
+        for value in ("불안", "손이 떨려", "[RAG]", "1.2 후속 편집", "[MCP]", "V003", "후속 편집 P03"):
+            self.assertIn(value, display.getvalue())
+        self.assertIn(diff["preview"][2]["text"], evidence_text(facts, brief=True))
+        self.assertNotIn(articles[0]["text"], evidence_text(facts, brief=True))
+        self.assertIn(articles[0]["text"], evidence_text(facts))
 
     async def test_only_latest_change_blocks_overlapping_recovery(self):
         changed = await self.versions(config.ROOT / "data" / "versions_overlap.json")

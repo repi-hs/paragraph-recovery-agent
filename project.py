@@ -52,15 +52,44 @@ ERROR_TEXT = {
 
 
 class Log:
-    def __init__(self, path: Path | None = None):
+    def __init__(self, path: Path | None = None, *, brief: bool = False):
         self.path = path
+        self.brief = brief
 
     def emit(self, event: str, **fields):
         line = json.dumps({"event": event, **fields}, ensure_ascii=False)
-        print(line, flush=True)
         if self.path is not None:
             with self.path.open("a", encoding="utf-8") as stream:
                 stream.write(line + "\n")
+        if not self.brief:
+            print(line, flush=True)
+        elif event == "start":
+            print(f"[실행] {fields['run_id']}  |  {fields['model']}  |  {fields['data']}", flush=True)
+        elif event == "analysis":
+            emotion = "불확실" if fields["uncertain"] else fields["emotion"]
+            clue = f"  ·  “{fields['evidence']}”" if fields["evidence"] else ""
+            print(f"[감정] {emotion}{clue}", flush=True)
+        elif event == "rag_result":
+            print(f"[RAG]  검색어  {fields['query']}", flush=True)
+            for row in fields["articles"]:
+                title = row["text"].partition("\n")[0]
+                print(f"       {row['method']}  |  {row['source']}  |  {title}", flush=True)
+        elif event == "mcp_call":
+            print(f"[MCP]  {fields['tool']}({', '.join(fields['arguments'].values())})", flush=True)
+        elif event == "mcp_result":
+            result = fields["result"]
+            if all(k in result for k in ("before", "incident", "latest")):
+                print(f"       사고 전 {result['before']['version_id']}  →  직후 {result['incident']['version_id']}"
+                      f"  →  최신 {result['latest']['version_id']}", flush=True)
+        elif event == "comparison":
+            print(f"[비교] 사고 변경 {', '.join(fields['affected']) or '없음'}"
+                  f"  |  후속 편집 {', '.join(fields['later_edits']) or '없음'}"
+                  f"  |  겹침 {', '.join(fields['overlap']) or '없음'}", flush=True)
+        elif event in ("judgment", "finish"):
+            label = "판정" if event == "judgment" else "종료"
+            print(f"[{label}] {fields['status']}", flush=True)
+        elif event in ("run_error", "mcp_error"):
+            print(f"[오류] {fields['error_type']}", flush=True)
 
 
 def canonical_id(label: str, number: str) -> str:
@@ -228,7 +257,7 @@ def judge(analysis: dict, investigation: dict) -> dict:
     return {"status": status, "articles": articles, "comparison": diff}
 
 
-def evidence_text(facts: dict) -> str:
+def evidence_text(facts: dict, *, brief: bool = False) -> str:
     status = facts["status"]
     lines = []
     if status in ERROR_TEXT:
@@ -239,13 +268,15 @@ def evidence_text(facts: dict) -> str:
         label = "사고 전" if facts["role"] == "before" else "최신"
         lines.append(f"{label} 버전이 요청과 다릅니다. 요청 {facts['expected']} / 조회 {facts['found']}")
     if diff := facts.get("comparison"):
-        ids = diff["versions"]
-        lines.append(f"{diff['document_id']} 저장본 · 사고 전 {ids['before']} / 사고 직후 {ids['incident']} / 최신 {ids['latest']}")
-        for key, label in (("affected", "사고 변경"), ("later_edits", "후속 편집"), ("restored", "이미 복구"), ("overlap", "겹침")):
-            lines.append(f"{label}: {', '.join(diff[key]) or '없음'}")
+        if not brief:
+            ids = diff["versions"]
+            lines.append(f"{diff['document_id']} 저장본 · 사고 전 {ids['before']} / 사고 직후 {ids['incident']} / 최신 {ids['latest']}")
+            for key, label in (("affected", "사고 변경"), ("later_edits", "후속 편집"), ("restored", "이미 복구"), ("overlap", "겹침")):
+                lines.append(f"{label}: {', '.join(diff[key]) or '없음'}")
         lines.extend(
             f"{row['paragraph_id']} · 이전: {row['before'] or '(없음)'} / 직후: {row['incident'] or '(없음)'} / 최신: {row['latest'] or '(없음)'}"
             for row in diff["changes"]
+            if not brief or diff["preview"] is None
         )
         if diff["preview"] is not None:
             lines.append("부분 복구 미리보기 (읽기 전용)")
@@ -265,8 +296,9 @@ def evidence_text(facts: dict) -> str:
             snapshot = system["version"]
             lines.append(f"{system['document_id']} {system['title']} · {snapshot['version_id']}")
             lines.extend(f"{row['paragraph_id']} {row['text']}" for row in snapshot["paragraphs"])
-    for row in facts.get("articles", []):
-        lines.append(f"근거 · {row['source']} {row['article']}\n{row['text']}")
+    if not brief or "comparison" not in facts:
+        for row in facts.get("articles", []):
+            lines.append(f"근거 · {row['source']} {row['article']}\n{row['text']}")
     return "\n".join(lines)
 
 
@@ -308,7 +340,7 @@ def build_graph(runtime: Runtime, server: StdioServerParameters, log: Log):
         }
         reply = await write_reply(runtime, "\n".join(state["messages"]), analysis["style"], writer_facts)
         log.emit("write", style=analysis["style"], reply=reply)
-        evidence = evidence_text(facts)
+        evidence = evidence_text(facts, brief=log.brief)
         return {"reply": f"{reply}\n\n{evidence}" if evidence else reply}
 
     def approve(state: State):
@@ -366,7 +398,7 @@ async def run(runtime: Runtime, args, message: str, *, interactive: bool) -> int
     output = config.ROOT / "results"
     output.mkdir(exist_ok=True)
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S") + "_" + uuid4().hex[:8]
-    log = Log(output / f"{run_id}.jsonl")
+    log = Log(output / f"{run_id}.jsonl", brief=getattr(args, "brief", False))
     data = args.data or (config.RESTORED_DATA if args.case == "restored" else config.BASE_DATA)
     started = perf_counter()
     log.emit("start", mode="vertex_ai", model=runtime.model_id, embedding=runtime.embed_model,
@@ -428,6 +460,7 @@ if __name__ == "__main__":
     mode.add_argument("--message", help="질문 한 건 실행")
     mode.add_argument("--case", choices=config.CASES, help="과제용 재현 사례 실행")
     mode.add_argument("--interactive", action="store_true", help="대화 모드 (기본)")
+    parser.add_argument("--brief", action="store_true", help="터미널에 검색·조회 및 비교 결과를 요약하고 전체 기록은 JSONL에 보관")
     parser.add_argument("--decision", choices=("approve", "reject"), help="자동 실험에 넣을 미리보기 검토값")
     parser.add_argument("--data", type=Path, help="조회할 가상 문서 이력 JSON")
     raise SystemExit(asyncio.run(main(parser.parse_args())))

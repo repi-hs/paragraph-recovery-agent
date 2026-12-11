@@ -50,13 +50,25 @@ if (-not (Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
 
 `evidence/`의 이름이 붙은 실험 파일 12개는 논문 실험 기록이다. `neutral.jsonl`, `anxious.jsonl`, `overlap.jsonl`은 각각 기본·불안·최신본 변경 조건이다. `partial_policy.jsonl`은 지침 2.1과 9.9를 함께 요청해 확인된 조항과 없는 조항을 구분한 사례다. 나머지 사례는 대화 중 ID 보충, 비교 전용 요청, 없는 문서, 이미 복구된 문단, 문단 열람, 지침 질의, 범위 밖 요청, 새로운 표현의 복구 요청을 다룬다.
 
-촬영 당시의 원본 이벤트는 `evidence/video/`에 별도로 보관한다. 파일명은 영상 속 실행 ID와 일치한다.
+영상은 커밋 `1ff4d2c`의 실행 코드로 녹화했다. 첫 화면의 `certutil -hashfile project.py SHA256` 출력은 해당 파일의 SHA-256 값이다. 촬영 당시의 원본 이벤트는 `evidence/video/`에 별도로 보관한다. 파일명은 영상 속 실행 ID와 일치한다.
 
 | 영상에서 확인할 장면 | 실행 ID | 확인할 결과 |
 | --- | --- | --- |
-| 기본 질문 · 0:58 승인 | `20261211T190049_420adb0a` | 지침 검색과 저장본 조회 후 P02 미리보기, P03 보존, 승인 기록 |
-| 불안 표현 추가 · 3:07 답변 비교 | `20261211T190414_66ca6f8a` | 같은 미리보기에서 P03 보존부터 안내 |
-| 최신본만 교체 · 3:21 답변 비교 | `20261211T190615_83ca5d60` | V004의 P02와 후속 편집이 겹쳐 미리보기 보류 |
+| 기본 질문 · 0:54 승인 | `20261211T195348_43a52fb2` | 지침 검색과 저장본 조회 후 P02 미리보기, P03 보존, 승인 기록 |
+| 불안 표현 추가 · 2:26 답변 비교 | `20261211T195537_97c04620` | 같은 미리보기에서 P03 보존부터 안내 |
+| 최신본만 교체 · 2:44 답변 비교 | `20261211T195654_5b1227ee` | V004의 P02와 후속 편집이 겹쳐 미리보기 보류 |
+
+영상 마지막의 `%DEMO_COMPARE%`는 촬영용 비교 명령이다. 방금 실행한 세 JSONL에서 질문, 조회 결과, 판정, 생성된 답변의 첫 두 문장을 읽어 터미널에 함께 표시한다. 전체 답변은 아래 명령으로 확인할 수 있다.
+
+```powershell
+Get-ChildItem evidence/video/*.jsonl | Sort-Object Name | ForEach-Object {
+    Write-Output $_.BaseName
+    Get-Content -LiteralPath $_.FullName -Encoding UTF8 | ForEach-Object {
+        $event = ConvertFrom-Json -InputObject $_
+        if ($event.event -eq 'write') { Write-Output $event.reply }
+    }
+}
+```
 
 촬영 기록의 `start.message`, `mcp_result`, `comparison`, `write.reply`를 차례로 비교한다. 기본·불안 조건에서 버전과 문단 비교 결과는 같지만 검색된 조항의 순위와 구성은 달라질 수 있다. 승인·거절 입력은 답변을 생성한 뒤에 받는다.
 
